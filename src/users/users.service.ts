@@ -71,4 +71,31 @@ export class UsersService {
   async countByRoleAndStatus(role: Role, status: AccountStatus): Promise<number> {
     return this.usersRepository.count({ where: { role, status } });
   }
+
+  async updateOnlineStatus(userId: number, isOnline: boolean): Promise<void> {
+    const update: any = { isOnline };
+    if (!isOnline) {
+      update.lastSeen = new Date();
+    }
+    await this.usersRepository.update(userId, update);
+  }
+
+  async updateLastSeen(userId: number): Promise<void> {
+    await this.usersRepository.update(userId, { lastSeen: new Date() });
+  }
+
+  async getPublicProfile(userId: number): Promise<Partial<User> | null> {
+    const user = await this.usersRepository.findOne({
+      where: { id: userId },
+      select: ['id', 'name', 'avatar', 'country', 'city', 'bio', 'role', 'isOnline', 'lastSeen', 'createdAt'],
+    });
+    return user;
+  }
+
+  async findOnlineUsers(): Promise<User[]> {
+    return this.usersRepository.find({
+      where: { isOnline: true },
+      select: ['id'],
+    });
+  }
 }

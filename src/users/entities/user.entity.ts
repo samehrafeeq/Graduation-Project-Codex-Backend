@@ -48,6 +48,12 @@ export class User {
   @Column({ default: false })
   isPhoneVerified: boolean;
 
+  @Column({ type: 'timestamp', nullable: true })
+  lastSeen: Date;
+
+  @Column({ default: false })
+  isOnline: boolean;
+
   @CreateDateColumn()
   createdAt: Date;
 

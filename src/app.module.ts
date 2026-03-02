@@ -2,6 +2,7 @@ import { Module, Logger } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ServeStaticModule } from '@nestjs/serve-static';
+import { ScheduleModule } from '@nestjs/schedule';
 import { join } from 'path';
 import * as mysql from 'mysql2/promise';
 import { AuthModule } from './auth/auth.module';
@@ -11,12 +12,22 @@ import { OtpModule } from './otp/otp.module';
 import { AdminModule } from './admin/admin.module';
 import { WhatsappModule } from './whatsapp/whatsapp.module';
 import { SeederModule } from './seeder/seeder.module';
+import { CategoriesModule } from './categories/categories.module';
+import { ServicesModule } from './services/services.module';
+import { OrdersModule } from './orders/orders.module';
+import { ReviewsModule } from './reviews/reviews.module';
+import { WalletModule } from './wallet/wallet.module';
+import { SettingsModule } from './settings/settings.module';
+import { ChatModule } from './chat/chat.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { FavoritesModule } from './favorites/favorites.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ScheduleModule.forRoot(),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => {
@@ -66,6 +77,15 @@ import { AppService } from './app.service';
     AdminModule,
     WhatsappModule,
     SeederModule,
+    SettingsModule,
+    CategoriesModule,
+    ServicesModule,
+    OrdersModule,
+    ReviewsModule,
+    WalletModule,
+    ChatModule,
+    NotificationsModule,
+    FavoritesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

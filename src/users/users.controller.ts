@@ -7,6 +7,9 @@ import {
   Post,
   UseInterceptors,
   UploadedFile,
+  Param,
+  ParseIntPipe,
+  NotFoundException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
@@ -61,5 +64,27 @@ export class UsersController {
     const updated = await this.usersService.updateAvatar(user.id, file.path);
     const { password, ...result } = updated;
     return result;
+  }
+
+  /**
+   * حالة الاتصال لعدة مستخدمين
+   */
+  @Get('online/status')
+  async getOnlineStatus() {
+    // Return all online users' IDs
+    const users = await this.usersService.findOnlineUsers();
+    return users.map(u => u.id);
+  }
+
+  /**
+   * الملف الشخصي العام لأي مستخدم
+   */
+  @Get(':id/public')
+  async getPublicProfile(@Param('id', ParseIntPipe) id: number) {
+    const profile = await this.usersService.getPublicProfile(id);
+    if (!profile) {
+      throw new NotFoundException('المستخدم غير موجود');
+    }
+    return profile;
   }
 }

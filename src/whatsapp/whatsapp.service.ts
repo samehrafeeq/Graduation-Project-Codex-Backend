@@ -8,15 +8,28 @@ export class WhatsappService implements OnModuleInit {
   private readonly logger = new Logger(WhatsappService.name);
   private sock: any = null;
   private qrCodeDataUrl: string | null = null;
-  private connectionStatus: 'disconnected' | 'connecting' | 'connected' = 'disconnected';
+  private connectionStatus: 'disconnected' | 'connecting' | 'connected' =
+    'disconnected';
   private phoneNumber: string | null = null;
 
+  /** حماية من تشغيل عدة اتصالات متزامنة */
+  private isConnecting = false;
+  /** عداد محاولات إعادة الاتصال */
+  private retryCount = 0;
+  /** الحد الأقصى لمحاولات إعادة الاتصال */
+  private readonly MAX_RETRIES = 5;
+  /** مرجع للـ timeout لإلغائه عند الحاجة */
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private readonly authDir = path.join(process.cwd(), 'whatsapp-auth');
+
   async onModuleInit() {
-    const authDir = path.join(process.cwd(), 'whatsapp-auth');
-    if (fs.existsSync(authDir)) {
-      const files = fs.readdirSync(authDir);
+    if (fs.existsSync(this.authDir)) {
+      const files = fs.readdirSync(this.authDir);
       if (files.length > 0) {
-        this.logger.log('تم اكتشاف جلسة واتساب سابقة، جاري إعادة الاتصال تلقائياً...');
+        this.logger.log(
+          'تم اكتشاف جلسة واتساب سابقة، جاري إعادة الاتصال تلقائياً...',
+        );
         try {
           await this.connect();
         } catch (error) {
@@ -38,11 +51,34 @@ export class WhatsappService implements OnModuleInit {
     return this.qrCodeDataUrl;
   }
 
+  /** حذف ملفات الجلسة */
+  private clearAuthFiles(): void {
+    if (fs.existsSync(this.authDir)) {
+      fs.rmSync(this.authDir, { recursive: true, force: true });
+      this.logger.log('تم حذف ملفات جلسة واتساب');
+    }
+  }
+
+  /** إعادة ضبط الحالة بالكامل */
+  private resetState(): void {
+    this.sock = null;
+    this.phoneNumber = null;
+    this.qrCodeDataUrl = null;
+    this.connectionStatus = 'disconnected';
+    this.isConnecting = false;
+  }
+
   async connect(): Promise<{ message: string }> {
     if (this.connectionStatus === 'connected') {
       return { message: 'واتساب متصل بالفعل' };
     }
 
+    // منع الاتصالات المتزامنة
+    if (this.isConnecting) {
+      return { message: 'جاري الاتصال بواتساب بالفعل...' };
+    }
+
+    this.isConnecting = true;
     this.connectionStatus = 'connecting';
 
     try {
@@ -52,18 +88,33 @@ export class WhatsappService implements OnModuleInit {
       )() as Promise<typeof import('@whiskeysockets/baileys')>);
 
       const makeWASocket = baileys.default;
-      const { useMultiFileAuthState, DisconnectReason } = baileys;
+      const {
+        useMultiFileAuthState,
+        DisconnectReason,
+        fetchLatestBaileysVersion,
+        Browsers,
+      } = baileys;
 
-      const authDir = path.join(process.cwd(), 'whatsapp-auth');
-      if (!fs.existsSync(authDir)) {
-        fs.mkdirSync(authDir, { recursive: true });
+      // جلب أحدث إصدار من واتساب لتجنب رفض الاتصال (405)
+      let version: [number, number, number] | undefined;
+      try {
+        const versionInfo = await fetchLatestBaileysVersion();
+        version = versionInfo.version;
+        this.logger.log(`إصدار واتساب: ${version.join('.')}`);
+      } catch (err) {
+        this.logger.warn('تعذر جلب أحدث إصدار، سيتم استخدام الإصدار الافتراضي');
       }
 
-      const { state, saveCreds } = await useMultiFileAuthState(authDir);
+      if (!fs.existsSync(this.authDir)) {
+        fs.mkdirSync(this.authDir, { recursive: true });
+      }
+
+      const { state, saveCreds } = await useMultiFileAuthState(this.authDir);
 
       this.sock = makeWASocket({
         auth: state,
-        printQRInTerminal: true,
+        browser: Browsers.windows('Desktop'),
+        ...(version ? { version } : {}),
       });
 
       this.sock.ev.on('connection.update', async (update: any) => {
@@ -81,24 +132,47 @@ export class WhatsappService implements OnModuleInit {
         if (connection === 'close') {
           this.connectionStatus = 'disconnected';
           this.qrCodeDataUrl = null;
+          this.isConnecting = false;
+
           const statusCode =
             (lastDisconnect?.error as any)?.output?.statusCode;
-          const shouldReconnect =
-            statusCode !== DisconnectReason.loggedOut;
 
-          this.logger.warn(
-            `اتصال واتساب مغلق. السبب: ${statusCode}. إعادة اتصال: ${shouldReconnect}`,
-          );
+          // أسباب تستوجب حذف الجلسة وعدم إعادة المحاولة
+          const isLoggedOut = statusCode === DisconnectReason.loggedOut;
+          const isBadSession = statusCode === 405;
+          const isMultideviceMismatch = statusCode === 411;
+          const shouldClearSession =
+            isLoggedOut || isBadSession || isMultideviceMismatch;
 
-          if (shouldReconnect) {
-            setTimeout(() => this.connect(), 3000);
+          if (shouldClearSession) {
+            this.logger.warn(
+              `اتصال واتساب مغلق نهائياً. السبب: ${statusCode}. يجب إعادة مسح QR Code.`,
+            );
+            this.clearAuthFiles();
+            this.resetState();
+            return;
+          }
+
+          // إعادة الاتصال مع حد أقصى للمحاولات وتأخير تصاعدي
+          this.retryCount++;
+          if (this.retryCount <= this.MAX_RETRIES) {
+            const delay = Math.min(3000 * this.retryCount, 30000); // 3s, 6s, 9s... حتى 30s
+            this.logger.warn(
+              `اتصال واتساب مغلق. السبب: ${statusCode}. إعادة محاولة ${this.retryCount}/${this.MAX_RETRIES} بعد ${delay / 1000} ثوانٍ...`,
+            );
+            this.reconnectTimer = setTimeout(() => this.connect(), delay);
           } else {
-            this.sock = null;
-            this.phoneNumber = null;
+            this.logger.error(
+              `فشل الاتصال بواتساب بعد ${this.MAX_RETRIES} محاولات. يُرجى إعادة الاتصال يدوياً من لوحة التحكم.`,
+            );
+            this.retryCount = 0;
+            this.resetState();
           }
         } else if (connection === 'open') {
           this.connectionStatus = 'connected';
           this.qrCodeDataUrl = null;
+          this.isConnecting = false;
+          this.retryCount = 0; // إعادة العداد عند نجاح الاتصال
           this.phoneNumber = this.sock?.user?.id?.split(':')[0] || null;
           this.logger.log(`واتساب متصل بنجاح: ${this.phoneNumber}`);
         }
@@ -109,24 +183,27 @@ export class WhatsappService implements OnModuleInit {
       return { message: 'جاري الاتصال بواتساب...' };
     } catch (error) {
       this.connectionStatus = 'disconnected';
+      this.isConnecting = false;
       this.logger.error('خطأ في الاتصال بواتساب', error);
       throw error;
     }
   }
 
   async disconnect(): Promise<{ message: string }> {
-    if (this.sock) {
-      await this.sock.logout();
-      this.sock = null;
-      this.connectionStatus = 'disconnected';
-      this.qrCodeDataUrl = null;
-      this.phoneNumber = null;
+    // إلغاء أي محاولة إعادة اتصال معلقة
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
 
-      // Clean auth files
-      const authDir = path.join(process.cwd(), 'whatsapp-auth');
-      if (fs.existsSync(authDir)) {
-        fs.rmSync(authDir, { recursive: true, force: true });
+    if (this.sock) {
+      try {
+        await this.sock.logout();
+      } catch (error) {
+        this.logger.warn('خطأ أثناء تسجيل الخروج من واتساب', error);
       }
+      this.clearAuthFiles();
+      this.resetState();
     }
     return { message: 'تم قطع اتصال واتساب' };
   }
