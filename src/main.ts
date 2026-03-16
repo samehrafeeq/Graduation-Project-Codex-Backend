@@ -31,7 +31,7 @@ async function bootstrap() {
   );
 
   // Ensure upload directories exist
-  const uploadDirs = ['uploads', 'uploads/avatars', 'uploads/kyc'];
+  const uploadDirs = ['uploads', 'uploads/avatars', 'uploads/kyc', 'uploads/support', 'uploads/wallet'];
   for (const dir of uploadDirs) {
     const fullPath = path.join(process.cwd(), dir);
     if (!fs.existsSync(fullPath)) {

@@ -8,6 +8,7 @@ import {
 } from 'typeorm';
 import { Wallet } from './wallet.entity';
 import { TransactionType } from '../../common/enums/transaction-type.enum';
+import { WithdrawalRequestStatus } from '../../common/enums/withdrawal-request-status.enum';
 
 @Entity('transactions')
 export class Transaction {
@@ -32,6 +33,25 @@ export class Transaction {
 
   @Column({ type: 'text', nullable: true })
   description: string;
+
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  withdrawalPhone: string | null;
+
+  @Column({
+    type: 'enum',
+    enum: WithdrawalRequestStatus,
+    nullable: true,
+  })
+  withdrawalStatus: WithdrawalRequestStatus | null;
+
+  @Column({ type: 'int', nullable: true })
+  reviewedBy: number | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  reviewedAt: Date | null;
+
+  @Column({ type: 'text', nullable: true })
+  reviewNote: string | null;
 
   /** تاريخ إتاحة المبلغ (بعد فترة التعليق) */
   @Column({ type: 'timestamp', nullable: true })

@@ -21,6 +21,9 @@ import { SettingsModule } from './settings/settings.module';
 import { ChatModule } from './chat/chat.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { FavoritesModule } from './favorites/favorites.module';
+import { SupportTicketsModule } from './support-tickets/support-tickets.module';
+import { AiSupportModule } from './ai-support/ai-support.module';
+import { MissingServiceRequestsModule } from './missing-service-requests/missing-service-requests.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -86,6 +89,9 @@ import { AppService } from './app.service';
     ChatModule,
     NotificationsModule,
     FavoritesModule,
+    SupportTicketsModule,
+    AiSupportModule,
+    MissingServiceRequestsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
