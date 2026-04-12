@@ -73,6 +73,13 @@ export class CreateWalletTopupRequestDto {
   amount: number;
 }
 
+export class CreatePaymobTopupSessionDto {
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  amount: number;
+}
+
 export class ReviewWalletTopupRequestDto {
   @IsEnum(WalletTopupRequestStatus)
   status: WalletTopupRequestStatus;

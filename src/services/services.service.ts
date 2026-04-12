@@ -59,6 +59,22 @@ export class ServicesService {
     return { ...service, extras };
   }
 
+  async trackEvent(
+    serviceId: number,
+    event: 'impression' | 'detail_view' | 'chat_start' | 'order_start',
+  ): Promise<{ success: true }> {
+    const columnMap = {
+      impression: 'funnelImpressions',
+      detail_view: 'funnelDetailViews',
+      chat_start: 'funnelChatStarts',
+      order_start: 'funnelOrderStarts',
+    } as const;
+
+    const column = columnMap[event];
+    await this.servicesRepository.increment({ id: serviceId }, column, 1);
+    return { success: true };
+  }
+
   // خدمات بائع معين (عامة - فقط الخدمات النشطة)
   async findPublicBySeller(sellerId: number): Promise<Service[]> {
     const services = await this.servicesRepository.find({

@@ -17,7 +17,12 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
 import { ServicesService } from './services.service';
-import { CreateServiceDto, UpdateServiceDto, ReviewServiceDto } from './dto/service.dto';
+import {
+  CreateServiceDto,
+  UpdateServiceDto,
+  ReviewServiceDto,
+  TrackServiceEventDto,
+} from './dto/service.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -44,6 +49,14 @@ export class ServicesController {
   @Get('details/:id')
   findOnePublic(@Param('id', ParseIntPipe) id: number) {
     return this.servicesService.findOnePublic(id);
+  }
+
+  @Post(':id/track')
+  trackEvent(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: TrackServiceEventDto,
+  ) {
+    return this.servicesService.trackEvent(id, dto.event);
   }
 
   // ===== البائع =====

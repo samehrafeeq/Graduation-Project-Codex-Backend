@@ -22,6 +22,7 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { Role } from '../common/enums/role.enum';
 import {
+  CreatePaymobTopupSessionDto,
   CreatePaymentMethodDto,
   CreateWalletTopupRequestDto,
   RequestWithdrawalDto,
@@ -86,6 +87,13 @@ export class WalletController {
   ) {
     const screenshotPath = screenshot ? `/uploads/wallet/${screenshot.filename}` : undefined;
     return this.walletService.createTopupRequest(req.user.id, body, screenshotPath);
+  }
+
+  @Post('topup/paymob/session')
+  @UseGuards(RolesGuard)
+  @Roles(Role.BUYER)
+  createPaymobTopupSession(@Request() req: any, @Body() body: CreatePaymobTopupSessionDto) {
+    return this.walletService.createPaymobTopupSession(req.user.id, body.amount);
   }
 
   @Get('topup-requests/my')

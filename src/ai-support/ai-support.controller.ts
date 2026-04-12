@@ -15,7 +15,7 @@ export class AiSupportController {
   constructor(private readonly aiSupportService: AiSupportService) {}
 
   @Post('chat')
-  async chat(@CurrentUser() user: User, @Body() dto: AiSupportChatDto) {
+  async chat(@CurrentUser() user: User, @Body() dto: AiSupportChatDto): Promise<any> {
     return this.aiSupportService.chat(user, dto.message, dto.history || []);
   }
 }

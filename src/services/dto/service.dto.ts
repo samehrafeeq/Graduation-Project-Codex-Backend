@@ -7,6 +7,7 @@ import {
   IsDateString,
   IsBoolean,
   Min,
+  IsIn,
 } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 
@@ -120,4 +121,10 @@ export class ReviewServiceDto {
   @IsString()
   @IsOptional()
   rejectionReason?: string;
+}
+
+export class TrackServiceEventDto {
+  @IsString()
+  @IsIn(['impression', 'detail_view', 'chat_start', 'order_start'])
+  event: 'impression' | 'detail_view' | 'chat_start' | 'order_start';
 }

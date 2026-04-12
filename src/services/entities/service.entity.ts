@@ -74,6 +74,18 @@ export class Service {
   @Column({ default: 0 })
   totalOrders: number;
 
+  @Column({ default: 0 })
+  funnelImpressions: number;
+
+  @Column({ default: 0 })
+  funnelDetailViews: number;
+
+  @Column({ default: 0 })
+  funnelChatStarts: number;
+
+  @Column({ default: 0 })
+  funnelOrderStarts: number;
+
   @CreateDateColumn()
   createdAt: Date;
 
